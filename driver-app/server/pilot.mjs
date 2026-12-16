@@ -1,6 +1,6 @@
 import {createServer} from 'node:http';
 import {DatabaseSync} from 'node:sqlite';
-import {createHash,timingSafeEqual} from 'node:crypto';
+import {createHash,timingSafeEqual,randomUUID} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
 import {resolve} from 'node:path';
@@ -35,10 +35,10 @@ function packet(p,now){
  }};
 }
 
-const files=new Map(['/index.html','/','/app.js','/device.js','/map.js','/live.js','/style.css','/device.css','/map.css','/live.css','/manifest.webmanifest','/app-icon.svg'].map(path=>{
+const files=new Map(['/index.html','/','/app.js','/device.js','/map.js','/live.js','/style.css','/device.css','/map.css','/live.css','/manifest.webmanifest','/app-icon.svg','/app-icon-192.png','/app-icon-512.png'].map(path=>{
  const f=path==='/'?'/index.html':path;
- const type=f.endsWith('.html')?'text/html':f.endsWith('.css')?'text/css':f.endsWith('.svg')?'image/svg+xml':f.endsWith('.webmanifest')?'application/manifest+json':'text/javascript';
- return [path,[f.slice(1),type+'; charset=utf-8']];
+ const type=f.endsWith('.html')?'text/html':f.endsWith('.css')?'text/css':f.endsWith('.svg')?'image/svg+xml':f.endsWith('.png')?'image/png':f.endsWith('.webmanifest')?'application/manifest+json':'text/javascript';
+ return [path,[f.slice(1),type+(f.endsWith('.png')?'':'; charset=utf-8')]];
 }));
 const LIMIT=4096;
 const forbidden=new Set(['null','undefined']);
@@ -99,16 +99,24 @@ export function startPilot({deviceId,deviceKey,ownerKey,driverKey,sourceMode='be
   if(method==='GET'&&u==='/api/health'){send(200,{status:'online'});return;}
   const role=access(req), post=u==='/api/v1/telemetry'&&method==='POST';
   const read=u==='/api/v1/dashboard'&&method==='GET';
+  const bench=sourceMode==='bench'&&method==='POST'&&/^\/api\/v1\/bench\/sample\/(normal|tamper|fuel_drop)$/.exec(u);
   const m=method==='POST'&&/^\/api\/v1\/alerts\/([A-Za-z0-9_-]{1,80})\/ack$/.exec(u);
-  if(!post&&!read&&!m){send(404,{error:'not_found'});return;}
-  if(role<0||(post&&role!==0)||(read&&role===0)||(m&&role!==1)){send(401,{error:'not_authorized'});return;}
+  if(!post&&!read&&!m&&!bench){send(404,{error:'not_found'});return;}
+  if(role<0||(post&&role!==0)||(read&&role===0)||((m||bench)&&role!==1)){send(401,{error:'not_authorized'});return;}
   try{
     const n=now();
-    if(post){
-     if(!/^application\/json(?:;|$)/i.test(req.headers['content-type']||'')){send(415,{error:'json_required'});return;}
+    if(post||bench){
+     if(post&&!/^application\/json(?:;|$)/i.test(req.headers['content-type']||'')){send(415,{error:'json_required'});return;}
      if(n-windowStart>=60000){windowStart=n;posts=0;}
      if(++posts>120){send(429,{error:'slow_down'});return;}
-     const parsed=packet(await readJson(req),now());
+     const sample=bench?bench[1]:null;
+     const payload=bench?{
+      schemaVersion:1,deviceId,eventId:'bench-'+randomUUID(),observedAt:new Date(n).toISOString(),
+      eventKind:sample==='normal'?'heartbeat':sample,fuelValid:true,fuelPercent:sample==='fuel_drop'?36:72,
+      gpsFix:false,position:null,batteryMilliVolts:12300,batteryLow:false,sensorFault:false,sdReady:true,
+      alarmLatched:sample!=='normal',captureState:'not_requested'
+     }:await readJson(req);
+     const parsed=packet(payload,now());
      if(!parsed||parsed.data.deviceId!==deviceId){send(400,{error:'invalid_telemetry'});return;}
      db.exec('BEGIN');
      try{

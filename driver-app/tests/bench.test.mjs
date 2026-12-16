@@ -1,0 +1,38 @@
+import assert from 'node:assert/strict';
+import {once} from 'node:events';
+import {startPilot} from '../server/pilot.mjs';
+const keys={deviceId:'QA',deviceKey:'d'.repeat(36),ownerKey:'o'.repeat(36),driverKey:'r'.repeat(36)};
+let time=Date.now(), server;
+const wrapper=async(mode,fn)=>{
+ server=startPilot({...keys,sourceMode:mode,now:()=>time});server.listen(0,'127.0.0.1');await once(server,'listening');
+ const api=(path,key,method='GET')=>fetch('http://127.0.0.1:'+server.address().port+path,{method,headers:key?{Authorization:'Bearer '+key}:{}});
+ await fn(api);
+ await new Promise(r=>server.close(r));
+};
+await wrapper('bench',async api=>{
+ const endpoint='/api/v1/bench/sample';
+ const read=async key=>(await api('/api/v1/dashboard',key)).json();
+ assert.equal((await api(endpoint+'/tamper',null,'POST')).status,401);
+ assert.equal((await api(endpoint+'/tamper',keys.driverKey,'POST')).status,401);
+ assert.equal((await api(endpoint+'/tamper',keys.deviceKey,'POST')).status,401);
+ assert.equal((await api(endpoint+'/unknown',keys.ownerKey,'POST')).status,404);
+ const warning=await api(endpoint+'/tamper',keys.ownerKey,'POST');
+ assert.equal(warning.status,202);
+ const id=(await warning.json()).eventId;
+ const dash=await read(keys.driverKey);
+ assert.equal(dash.sourceMode,'bench');
+ assert.equal(dash.data.alarmLatched,true);assert.equal(dash.data.position,null);
+ assert.equal(dash.alerts[0].eventId,id);
+ assert.equal((await api('/api/v1/alerts/'+id+'/ack',keys.ownerKey,'POST')).status,200);
+ assert.equal((await read(keys.ownerKey)).data.alarmLatched,true);
+ time+=1000;
+ assert.equal((await api(endpoint+'/normal',keys.ownerKey,'POST')).status,202);
+ assert.equal((await read(keys.driverKey)).data.alarmLatched,false);
+ time+=31000;
+ assert.equal((await read(keys.driverKey)).status,'offline');
+ const ico=await api('/app-icon-192.png');
+ assert.equal(ico.headers.get('content-type'),'image/png');
+ assert.equal(new DataView(await ico.arrayBuffer()).getUint32(16),192);
+});
+await wrapper('field',async api=>{assert.equal((await api('/api/v1/bench/sample/tamper',keys.ownerKey,'POST')).status,404);});
+console.log('PASS: bench-only samples, owner permissions, no GPS fabrication, acknowledge vs reset, stale data, and app icon.');

@@ -19,3 +19,5 @@
 #pilot-form{color:#14283f}
 #practice-section summary{padding:13px 12px;border:1px solid #bccad9;background:#fff;border-radius:12px;font-weight:750;cursor:pointer;min-height:52px}
 #practice-section summary:focus-visible{outline:3px solid #174c97;outline-offset:3px}#practice-section section{margin-top:12px}
+#pilot-bench{margin-top:15px;padding:12px;border:1px solid #c3d6e8;background:#f1f6fd;border-radius:12px}
+#pilot-bench[hidden]{display:none}#pilot-bench h3{margin:0}.pilot-bench-buttons{display:grid;gap:8px}.pilot-bench-buttons button{min-height:52px;padding:8px}
