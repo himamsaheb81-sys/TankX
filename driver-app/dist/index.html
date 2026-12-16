@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="te">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#14283f">
+<meta name="description" content="TankX driver practice app in Telugu, Hindi, and English.">
+<title>TankX Driver</title>
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="icon" type="image/svg+xml" href="./app-icon.svg">
+<link rel="stylesheet" href="./style.css">
+<link rel="stylesheet" href="./device.css">
+<link rel="stylesheet" href="./map.css">
+<link rel="stylesheet" href="./live.css">
+<script src="./map.js" defer></script>
+<script src="./live.js" defer></script>
+<script src="./device.js" defer></script>
+<script src="./app.js" defer></script>
+</head>
+<body>
+<svg class="sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+<symbol id="map-pin" viewBox="0 0 24 24"><path d="M19 10c0 5-7 11-7 11S5 15 5 10a7 7 0 1 1 14 0z"/><circle cx="12" cy="10" r="2.5"/></symbol>
+<symbol id="truck" viewBox="0 0 24 24"><path d="M3 5h12v12H3zm12 4h4l3 4v4h-7M5 19a2 2 0 1 0 4 0 2 2 0 0 0-4 0m11 0a2 2 0 1 0 4 0 2 2 0 0 0-4 0"/></symbol>
+<symbol id="normal" viewBox="0 0 24 24"><path d="M12 22s8-4 8-11V5l-8-3-8 3v6c0 7 8 11 8 11zM8 12l3 3 5-6"/></symbol>
+<symbol id="alarm" viewBox="0 0 24 24"><path d="M12 3 2 20h20L12 3zm0 6v5m0 3h.01"/></symbol>
+<symbol id="offline" viewBox="0 0 24 24"><path d="M3 3l18 18M2 9a14 14 0 0 1 3-2m4-1a14 14 0 0 1 13 3M5 13a11 11 0 0 1 4-2m6 0a11 11 0 0 1 4 2m-11 4a6 6 0 0 1 6-1m-2 4h.01"/></symbol>
+<symbol id="speaker" viewBox="0 0 24 24"><path d="M3 9v6h4l5 4V5L7 9H3zm13-1a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/></symbol>
+<symbol id="phone" viewBox="0 0 24 24"><path d="M8 3H4a1 1 0 0 0-1 1c0 9 8 17 17 17a1 1 0 0 0 1-1v-4l-5-2-2 2a14 14 0 0 1-6-6l2-2-2-5z"/></symbol>
+<symbol id="history-glyph" viewBox="0 0 24 24"><path d="M3 11a9 9 0 1 1 2 7M3 5v6h6m3-4v5l3 2"/></symbol>
+</svg>
+<header class="header"><div class="bar"><div class="brand"><svg aria-hidden="true"><use href="#truck"/></svg> TANK<span>X</span></div><select class="lang" id="lang" aria-label="Language / భాష / भाषा"><option value="te" lang="te">తెలుగు</option><option value="hi" lang="hi">हिन्दी</option><option value="en" lang="en">English</option></select></div></header>
+<main class="wrap">
+ <p class="demo" id="practice-banner" data-t="demo">సాధన మాత్రమే. ట్రక్కు కనెక్ట్ కాలేదు.</p>
+ <section class="status" id="status" data-state="normal" aria-labelledby="status-title">
+   <div class="status-symbol"><svg aria-hidden="true"><use id="status-icon" href="#normal"/></svg></div>
+   <div class="status-text" aria-live="polite" aria-atomic="true">
+     <p class="small" data-t="sample">ట్యాంక్ స్థితి • ఉదాహరణ</p>
+     <h1 id="status-title">హెచ్చరిక లేదు</h1>
+     <p id="status-note">ఇది సాధన కోసం చూపిస్తున్న స్థితి.</p>
+   </div>
+ </section>
+ <section class="status" id="pilot-card" data-state="offline" aria-labelledby="pilot-title" hidden>
+ <div class="status-symbol"><svg aria-hidden="true"><use id="pilot-status-icon" href="#offline"/></svg></div>
+ <p class="small" id="pilot-source"></p><h1 id="pilot-title" aria-live="polite"></h1><p id="pilot-state-note"></p>
+ <dl id="pilot-reading"></dl><p id="pilot-last"></p>
+ </section>
+ <button class="listen" id="listen" type="button"><svg aria-hidden="true"><use href="#speaker"/></svg><span data-t="listen">వినండి</span></button>
+ <p id="audio-note" class="feedback" role="status"></p>
+ <button class="device-entry maps-entry" id="maps-entry" type="button"><svg aria-hidden="true"><use href="#map-pin"/></svg><span id="maps-entry-label">మ్యాప్స్</span></button>
+ <div class="actions">
+   <button id="call" type="button"><svg aria-hidden="true"><use href="#phone"/></svg><span data-t="call">సహాయం</span></button>
+   <button id="history" type="button"><svg aria-hidden="true"><use href="#history-glyph"/></svg><span data-t="history">హెచ్చరికలు</span></button>
+ </div>
+
+
+ <button class="device-entry" id="pilot-open" type="button"><svg aria-hidden="true"><use href="#truck"/></svg><span id="pilot-open-label"></span></button>
+ <details class="practice" id="practice-section"><summary data-t="practiceGroup">సాధన, పరికరం డెమో</summary><section aria-labelledby="practice">
+   <h2 id="practice" data-t="practice">సాధన చేయండి</h2><p data-t="practiceNote">ఏదైనా బటన్ నొక్కి చూడండి.</p>
+   <div class="choices">
+     <button data-mode="normal" type="button" aria-pressed="true"><svg aria-hidden="true"><use href="#normal"/></svg><span data-t="modeNormal">సాధారణం</span></button>
+     <button data-mode="alarm" type="button" aria-pressed="false"><svg aria-hidden="true"><use href="#alarm"/></svg><span data-t="modeAlarm">ప్రమాదం</span></button>
+     <button data-mode="offline" type="button" aria-pressed="false"><svg aria-hidden="true"><use href="#offline"/></svg><span data-t="modeOffline">సిగ్నల్ లేదు</span></button>
+   </div>
+ </section>
+ <button class="device-entry" id="device-open" type="button"><svg aria-hidden="true"><use href="#truck"/></svg><span id="device-open-label">ట్రక్కు, పరికరం</span></button>
+ </details>
+</main>
+<dialog id="panel" aria-labelledby="panel-title"><h2 id="panel-title"></h2><div id="panel-body"></div><form method="dialog"><button type="submit" data-t="close">మూసివేయండి</button></form></dialog>
+<dialog id="device-panel" aria-labelledby="device-heading"><h2 id="device-heading" tabindex="-1"></h2><div id="device-body"></div><form method="dialog"><button id="device-close" type="submit">మూసివేయండి</button></form></dialog>
+<dialog id="map-panel" aria-labelledby="map-heading">
+<h2 id="map-heading" tabindex="-1">మ్యాప్స్</h2>
+<div class="map-choices" role="group">
+  <button id="maps-truck" type="button" aria-pressed="true">ట్రక్కు స్థానం</button>
+  <button id="maps-phone" type="button" aria-pressed="false">నా ప్రస్తుత స్థానం</button>
+</div>
+<section id="maps-truck-view" class="maps-state">
+<h3 id="maps-truck-title"></h3><p id="maps-truck-note"></p><a class="maps-link" id="maps-truck-google" target="_blank" rel="noopener noreferrer" hidden></a>
+</section>
+<section id="maps-phone-view" hidden>
+<h3 class="maps-state" id="maps-status" aria-live="polite"></h3>
+<button id="maps-gps" class="maps-control" type="button"></button>
+<div class="maps-fix" id="maps-fix" hidden><p id="maps-coords"></p><p id="maps-accuracy"></p><p id="maps-time"></p></div>
+<a class="maps-link" id="maps-google" target="_blank" rel="noopener noreferrer" hidden></a>
+<p id="maps-privacy"></p>
+</section>
+<p id="maps-park"></p>
+<form method="dialog"><button id="maps-close" type="submit">మూసివేయండి</button></form>
+</dialog>
+<dialog id="pilot-dialog" aria-labelledby="pilot-heading">
+<h2 id="pilot-heading" tabindex="-1"></h2><p id="pilot-note"></p><p id="pilot-feedback" role="status"></p>
+<form id="pilot-form">
+<label for="pilot-url" id="pilot-endpoint-label"></label><input id="pilot-url" type="url" placeholder="https://…" spellcheck="false" autocomplete="off" required>
+<label for="pilot-key" id="pilot-key-label"></label><input id="pilot-key" type="password" autocomplete="off" minlength="32" maxlength="128" required>
+<button type="submit" id="pilot-connect"></button><p id="pilot-policy"></p>
+</form>
+<div id="pilot-extra" hidden><button id="pilot-refresh" type="button"></button><button id="pilot-disconnect" type="button"></button></div>
+<form method="dialog"><button id="pilot-close" type="submit"></button></form>
+</dialog>
+<dialog id="live-alert-dialog" aria-labelledby="live-alert-heading">
+<h2 id="live-alert-heading"></h2><p id="live-alert-feedback" role="status"></p><ul id="live-alert-items"></ul>
+<form method="dialog"><button id="live-alert-close" type="submit"></button></form>
+</dialog>
+</body></html>

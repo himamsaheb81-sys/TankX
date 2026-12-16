@@ -1,0 +1,21 @@
+#pilot-open{background:#fff;color:#203c58;font-size:.98rem;min-height:55px}
+#pilot-dialog,#live-alert-dialog{width:min(94vw,590px);max-height:90vh;overflow:auto}
+#pilot-form{display:grid;gap:8px;padding:4px 0 13px}
+#pilot-form[hidden],#pilot-extra[hidden],#pilot-card[hidden],#practice-section[hidden]{display:none}
+#pilot-form label{font-weight:750}
+#pilot-form input{width:100%;min-height:52px;border:1px solid #8da3ba;border-radius:10px;padding:9px;font:inherit}
+#pilot-extra{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#pilot-feedback{min-height:1.35em}
+#pilot-reading{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:13px 0;text-align:left}
+#pilot-reading>div{padding:8px;min-width:0;border:1px solid var(--status-border);border-radius:10px;background:#ffffffa6}
+#pilot-reading dt{font-size:.95rem;font-weight:750}
+#pilot-reading dd{margin:0;overflow-wrap:anywhere}
+#live-alert-items{list-style:none;padding:0}
+#live-alert-items li{display:grid;gap:5px;border:1px solid #c5d4e3;border-radius:12px;margin:7px 0;padding:10px}
+#live-alert-items li button{margin-top:5px;min-height:49px;background:#eaf4ff;color:#163e70}
+.status[hidden],.demo[hidden],.device-entry[hidden]{display:none}
+#pilot-form button[type="submit"]{background:#174c97;color:#fff}
+#pilot-form p{font-size:.9rem;margin:0}
+#pilot-form{color:#14283f}
+#practice-section summary{padding:13px 12px;border:1px solid #bccad9;background:#fff;border-radius:12px;font-weight:750;cursor:pointer;min-height:52px}
+#practice-section summary:focus-visible{outline:3px solid #174c97;outline-offset:3px}#practice-section section{margin-top:12px}
