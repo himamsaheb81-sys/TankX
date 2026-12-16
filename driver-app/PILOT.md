@@ -25,3 +25,5 @@ Generate a fresh hosting key for each role with `node -e "console.log(require('n
 Open the app, select **Owner setup**, and copy the owner key from Render Environment straight into the app. On Render Free the first connection can take about a minute after an idle period. Once connected, **Sample device tests** can send a normal reading, tank movement, or sudden fuel drop. Close setup to see the reading and open Alerts to review it. These owner-only controls are disabled in field mode. Sample data has no truck coordinates or physical device output.
 
 No browser plug-in is required. The manifest includes home-screen icons. Live sensors, camera footage, SMS and push still require field integration.
+
+Open **Fleet console** for the English-language advanced dashboard. Leave `TANKX_DATA_MODE=bench` untouched until a parked hardware test and deployment review have passed. The dark console's local practice controls do not actuate, call, capture, or notify a real device.

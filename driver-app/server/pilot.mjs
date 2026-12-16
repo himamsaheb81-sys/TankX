@@ -11,6 +11,7 @@ const kinds=new Set(['heartbeat','tamper','fuel_drop','low_battery','sensor_faul
 const states=new Set(['not_requested','queued','stored','failed']);
 const bounded=(v,lo,hi)=>Number.isFinite(v)&&v>=lo&&v<=hi;
 const optional=(v,lo,hi)=>v===null||bounded(v,lo,hi);
+const extra=(v,lo,hi)=>v===undefined||optional(v,lo,hi);
 const iso=s=>typeof s==='string'&&/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{1,3})?Z$/.test(s)?Date.parse(s):NaN;
 const actualTime=(s,now)=>{const t=iso(s);return bounded(t,now-24*3600*1000,now+5000)?t:null;};
 function packet(p,now){
@@ -19,26 +20,29 @@ function packet(p,now){
  if(t===null)return null;
  for(const k of ['fuelValid','gpsFix','batteryLow','sensorFault','sdReady','alarmLatched'])if(typeof p[k]!=='boolean')return null;
  if(p.fuelValid?!bounded(p.fuelPercent,0,100):p.fuelPercent!==null)return null;
- if(!optional(p.batteryMilliVolts,0,60000))return null;
+ if(!optional(p.batteryMilliVolts,0,60000)||!extra(p.temperatureC,-50,150)||!extra(p.vibrationHz,0,5000)||!extra(p.fuelDropPct,0,100))return null;
+ if(['tamperSwitch','powerCut'].some(k=>p[k]!==undefined&&p[k]!==null&&typeof p[k]!=='boolean'))return null;
  let position=null;
  if(p.gpsFix){
    if(!p.position||!bounded(p.position.latitude,-90,90)||!bounded(p.position.longitude,-180,180))return null;
    const tFix=actualTime(p.position.fixAt,now);
    if(tFix===null||tFix>t+5000)return null;
-   position={latitude:p.position.latitude,longitude:p.position.longitude,fixAt:new Date(tFix).toISOString()};
+   if(!extra(p.position.speedKmh,0,350)||!extra(p.position.headingDeg,0,360))return null;
+   position={latitude:p.position.latitude,longitude:p.position.longitude,fixAt:new Date(tFix).toISOString(),speedKmh:p.position.speedKmh??null,headingDeg:p.position.headingDeg??null};
  }else if(p.position!==null)return null;
  return {observedMillis:t, data:{
   eventId:p.eventId,deviceId:p.deviceId,observedAt:new Date(t).toISOString(),eventKind:p.eventKind,
   fuelValid:p.fuelValid,fuelPercent:p.fuelPercent,gpsFix:p.gpsFix,position,
   batteryMilliVolts:p.batteryMilliVolts,batteryLow:p.batteryLow,sensorFault:p.sensorFault,
+  temperatureC:p.temperatureC??null,vibrationHz:p.vibrationHz??null,fuelDropPct:p.fuelDropPct??null,tamperSwitch:p.tamperSwitch??null,powerCut:p.powerCut??null,
   sdReady:p.sdReady,alarmLatched:p.alarmLatched,captureState:p.captureState
  }};
 }
 
-const files=new Map(['/index.html','/','/app.js','/device.js','/map.js','/live.js','/style.css','/device.css','/map.css','/live.css','/manifest.webmanifest','/app-icon.svg','/app-icon-192.png','/app-icon-512.png'].map(path=>{
+const files=new Map(['/index.html','/','/app.js','/device.js','/map.js','/live.js','/style.css','/device.css','/map.css','/live.css','/manifest.webmanifest','/app-icon.svg','/app-icon-192.png','/app-icon-512.png','/fleet.html','/fleet.css','/fleet.mjs','/risk.mjs','/fleet-background.jpg','/vendor/leaflet.js','/vendor/leaflet.css'].map(path=>{
  const f=path==='/'?'/index.html':path;
- const type=f.endsWith('.html')?'text/html':f.endsWith('.css')?'text/css':f.endsWith('.svg')?'image/svg+xml':f.endsWith('.png')?'image/png':f.endsWith('.webmanifest')?'application/manifest+json':'text/javascript';
- return [path,[f.slice(1),type+(f.endsWith('.png')?'':'; charset=utf-8')]];
+ const type=f.endsWith('.html')?'text/html':f.endsWith('.css')?'text/css':f.endsWith('.svg')?'image/svg+xml':f.endsWith('.png')?'image/png':f.endsWith('.jpg')?'image/jpeg':f.endsWith('.webmanifest')?'application/manifest+json':'text/javascript';
+ return [path,[f.slice(1),type+(/\.(png|jpg)$/.test(f)?'':'; charset=utf-8')]];
 }));
 const LIMIT=4096;
 const forbidden=new Set(['null','undefined']);
@@ -48,11 +52,17 @@ function endpointOrigin(s) {
  if(u.origin!==s||u.protocol!=='https:')throw Error('TANKX_WEB_ORIGIN must be an HTTPS origin, with no trailing slash.');
  return u.origin;
 }
-export function startPilot({deviceId,deviceKey,ownerKey,driverKey,sourceMode='bench',dbPath=':memory:',webOrigin,now=Date.now,staleMs=30000,root=fileURLToPath(new URL('../dist/',import.meta.url))}={}){
+export function startPilot({deviceId,deviceKey,ownerKey,driverKey,fleetKey,adminKey,sourceMode='bench',dbPath=':memory:',webOrigin,now=Date.now,staleMs=30000,root=fileURLToPath(new URL('../dist/',import.meta.url))}={}){
  const keys=[deviceKey,ownerKey,driverKey];
  if(!cleanId(deviceId)||keys.some(k=>typeof k!=='string'||!/^[A-Za-z0-9_-]{32,128}$/.test(k))||new Set(keys).size!==3)throw Error('Set a device ID and three distinct, random keys (32+ characters).');
  if(!['bench','field'].includes(sourceMode))throw Error('Data mode must be bench or field.');
+ for(const key of [fleetKey,adminKey])if(key!==undefined&&key!==''){
+  if(typeof key!=='string'||!/^[A-Za-z0-9_-]{32,128}$/.test(key)||keys.includes(key))throw Error('Optional role keys must be distinct and random.');
+  keys.push(key);
+ }
+ const roles=['device','owner','driver',...(fleetKey?['fleet']:[]),...(adminKey?['admin']:[])];
  const allowedOrigin=endpointOrigin(webOrigin), hashes=keys.map(digest);
+ let streams=0;
  const db=new DatabaseSync(dbPath);
  db.exec(`CREATE TABLE IF NOT EXISTS packets (device TEXT NOT NULL, event TEXT NOT NULL, seen INTEGER NOT NULL, PRIMARY KEY(device,event));
  CREATE TABLE IF NOT EXISTS latest (device TEXT PRIMARY KEY, observed INTEGER NOT NULL, received INTEGER NOT NULL, payload TEXT NOT NULL);
@@ -72,6 +82,13 @@ export function startPilot({deviceId,deviceKey,ownerKey,driverKey,sourceMode='be
   if(!match)return -1;
   const key=digest(match[1]);
   return hashes.findIndex(x=>timingSafeEqual(key,x));
+ };
+ const snapshot=(role,n)=>{
+  const row=readLatest.get(deviceId), elapsed=row?Math.max(n-row.observed,n-row.received):Infinity;
+  const fresh=!!row&&elapsed<=staleMs&&elapsed>=-5000;
+  const data=fresh?JSON.parse(row.payload):null;
+  if(data?.position&&n-iso(data.position.fixAt)>staleMs){data.position=null;data.gpsFix=false;}
+  return {deviceId,role:roles[role],sourceMode,status:!row?'waiting':fresh?'receiving':'offline',lastSeen:row?new Date(row.received).toISOString():null,data,alerts:recentAlerts.all(deviceId)};
  };
  const readJson=req=>new Promise((yes,no)=>{
   let bytes=0, b=[];
@@ -93,18 +110,29 @@ export function startPilot({deviceId,deviceKey,ownerKey,driverKey,sourceMode='be
   }
   if(method==='GET'&&files.has(u)){
    const [name,type]=files.get(u);
-   try{const content=readFileSync(resolve(root,name));res.writeHead(200,{'Content-Type':type,'Content-Security-Policy':"default-src 'self'; connect-src 'self' https:; script-src 'self'; style-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'"}).end(content);}
+   try{const content=readFileSync(resolve(root,name));res.writeHead(200,{'Content-Type':type,'Content-Security-Policy':"default-src 'self'; connect-src 'self' https:; script-src 'self'; style-src 'self'; img-src 'self' data: https://tile.openstreetmap.org; object-src 'none'; base-uri 'none'; frame-ancestors 'none'"}).end(content);}
    catch{send(404,{error:'not_found'});}return;
   }
   if(method==='GET'&&u==='/api/health'){send(200,{status:'online'});return;}
   const role=access(req), post=u==='/api/v1/telemetry'&&method==='POST';
   const read=u==='/api/v1/dashboard'&&method==='GET';
+  const stream=u==='/api/v1/stream'&&method==='GET';
   const bench=sourceMode==='bench'&&method==='POST'&&/^\/api\/v1\/bench\/sample\/(normal|tamper|fuel_drop)$/.exec(u);
   const m=method==='POST'&&/^\/api\/v1\/alerts\/([A-Za-z0-9_-]{1,80})\/ack$/.exec(u);
-  if(!post&&!read&&!m&&!bench){send(404,{error:'not_found'});return;}
-  if(role<0||(post&&role!==0)||(read&&role===0)||((m||bench)&&role!==1)){send(401,{error:'not_authorized'});return;}
+  if(!post&&!read&&!stream&&!m&&!bench){send(404,{error:'not_found'});return;}
+  if(role<0||(post&&role!==0)||((read||stream)&&role===0)||((m||bench)&&role!==1)){send(401,{error:'not_authorized'});return;}
   try{
     const n=now();
+    if(stream){
+     if(streams>=12){send(503,{error:'too_many_viewers'});return;}
+     streams++;
+     res.writeHead(200,{'Content-Type':'text/event-stream; charset=utf-8','Cache-Control':'no-store, no-transform','X-Accel-Buffering':'no'});
+     let timer,expiry,closed=false;
+     const release=()=>{if(closed)return;closed=true;clearInterval(timer);clearTimeout(expiry);streams--;};
+     res.on('close',release);res.on('finish',release);
+     const tick=()=>{if(closed)return;try{if(!res.write('data: '+JSON.stringify(snapshot(role,now()))+'\n\n'))res.end();}catch{res.end();}};
+     timer=setInterval(tick,3000);expiry=setTimeout(()=>res.end(),90000);tick();return;
+    }
     if(post||bench){
      if(post&&!/^application\/json(?:;|$)/i.test(req.headers['content-type']||'')){send(415,{error:'json_required'});return;}
      if(n-windowStart>=60000){windowStart=n;posts=0;}
@@ -132,18 +160,14 @@ export function startPilot({deviceId,deviceKey,ownerKey,driverKey,sourceMode='be
      return;
     }
     if(m){const ack=ackAlert.run(n,deviceId,m[1]);send(ack.changes?200:404,{acknowledged:!!ack.changes});return;}
-    const row=readLatest.get(deviceId), elapsed=row?Math.max(n-row.observed,n-row.received):Infinity;
-    const fresh=!!row&&elapsed<=staleMs&&elapsed>=-5000;
-    const data=fresh?JSON.parse(row.payload):null;
-    if(data?.position&&n-iso(data.position.fixAt)>staleMs){data.position=null;data.gpsFix=false;}
-    send(200,{deviceId,role:role===1?'owner':'driver',sourceMode,status:!row?'waiting':fresh?'receiving':'offline',lastSeen:row?new Date(row.received).toISOString():null,data,alerts:recentAlerts.all(deviceId)});
+    send(200,snapshot(role,n));
   }catch(error){if(!res.writableEnded)send(typeof error==='number'?error:500,{error:'request_failed'});}
  });
  server.on('close',()=>db.close());
  return server;
 }
 if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){
- const s=startPilot({deviceId:process.env.TANKX_DEVICE_ID,deviceKey:process.env.TANKX_DEVICE_KEY,ownerKey:process.env.TANKX_OWNER_KEY,driverKey:process.env.TANKX_DRIVER_KEY,webOrigin:process.env.TANKX_WEB_ORIGIN,sourceMode:process.env.TANKX_DATA_MODE||'bench',dbPath:process.env.TANKX_DB||'tankx.sqlite'});
+ const s=startPilot({deviceId:process.env.TANKX_DEVICE_ID,deviceKey:process.env.TANKX_DEVICE_KEY,ownerKey:process.env.TANKX_OWNER_KEY,driverKey:process.env.TANKX_DRIVER_KEY,fleetKey:process.env.TANKX_FLEET_KEY,adminKey:process.env.TANKX_ADMIN_KEY,webOrigin:process.env.TANKX_WEB_ORIGIN,sourceMode:process.env.TANKX_DATA_MODE||'bench',dbPath:process.env.TANKX_DB||'tankx.sqlite'});
  const port=Number(process.env.PORT)||3000, host=process.env.HOST||'127.0.0.1';
  s.listen(port,host,()=>console.log('TankX pilot listening on '+host+':'+port));
 }

@@ -1,7 +1,7 @@
 'use strict';
 const copy={
 te:{
- demo:'సాధన మాత్రమే. ట్రక్కు కనెక్ట్ కాలేదు.',sample:'ట్యాంక్ స్థితి • ఉదాహరణ',listen:'వినండి',call:'సహాయం',history:'హెచ్చరికలు',practiceGroup:'సాధన, పరికరం డెమో',practice:'సాధన చేయండి',practiceNote:'ఏదైనా బటన్ నొక్కి చూడండి.',modeNormal:'సాధారణం',modeAlarm:'ప్రమాదం',modeOffline:'సిగ్నల్ లేదు',close:'మూసివేయండి',
+ demo:'సాధన మాత్రమే. ట్రక్కు కనెక్ట్ కాలేదు.',sample:'ట్యాంక్ స్థితి • ఉదాహరణ',listen:'వినండి',call:'సహాయం',history:'హెచ్చరికలు',fleetLink:'ఫ్లీట్ కన్సోల్',practiceGroup:'సాధన, పరికరం డెమో',practice:'సాధన చేయండి',practiceNote:'ఏదైనా బటన్ నొక్కి చూడండి.',modeNormal:'సాధారణం',modeAlarm:'ప్రమాదం',modeOffline:'సిగ్నల్ లేదు',close:'మూసివేయండి',
  normal:['హెచ్చరిక లేదు','ఇది సాధన కోసం చూపిస్తున్న స్థితి.'],
  alarm:['ట్యాంక్ దగ్గర కదలిక','సురక్షితంగా ఆపండి. యజమానికి ఫోన్ చేయండి.'],
  offline:['సిగ్నల్ లేదు','ట్యాంక్ పరిస్థితి తెలియదు. కనెక్షన్ చూడండి.'],
@@ -11,7 +11,7 @@ te:{
  audioError:'ఆడియో ప్లే కాలేదు. ఫోన్ శబ్దం చూసి మళ్లీ నొక్కండి.',voicePrefix:'ఇది సాధన మాత్రమే. '
 },
 hi:{
- demo:'सिर्फ़ अभ्यास। कोई ट्रक जुड़ा नहीं है।',sample:'टंकी की स्थिति • उदाहरण',listen:'सुनें',call:'मदद',history:'चेतावनियाँ',practiceGroup:'अभ्यास और डिवाइस डेमो',practice:'आज़माएँ',practiceNote:'अभ्यास करने के लिए कोई बटन दबाएँ।',modeNormal:'सामान्य',modeAlarm:'चेतावनी',modeOffline:'सिग्नल नहीं',close:'बंद करें',
+ demo:'सिर्फ़ अभ्यास। कोई ट्रक जुड़ा नहीं है।',sample:'टंकी की स्थिति • उदाहरण',listen:'सुनें',call:'मदद',history:'चेतावनियाँ',fleetLink:'फ़्लीट कंसोल',practiceGroup:'अभ्यास और डिवाइस डेमो',practice:'आज़माएँ',practiceNote:'अभ्यास करने के लिए कोई बटन दबाएँ।',modeNormal:'सामान्य',modeAlarm:'चेतावनी',modeOffline:'सिग्नल नहीं',close:'बंद करें',
  normal:['कोई चेतावनी नहीं','यह सिर्फ़ उदाहरण है, असली रीडिंग नहीं।'],
  alarm:['टंकी के पास हलचल','सुरक्षित जगह रुकें। मालिक को फ़ोन करें।'],
  offline:['सिग्नल नहीं है','टंकी की स्थिति पता नहीं है। कनेक्शन जाँचें।'],
@@ -21,7 +21,7 @@ hi:{
  audioError:'आवाज़ नहीं चली। फ़ोन का वॉल्यूम जाँचकर फिर दबाएँ।',voicePrefix:'यह सिर्फ़ अभ्यास है। '
 },
 en:{
- demo:'Practice only. No truck is connected.',sample:'Tank status • Example',listen:'Listen',call:'Get help',history:'Alerts',practiceGroup:'Practice & device demo',practice:'Try it',practiceNote:'Tap a button to practice.',modeNormal:'Normal',modeAlarm:'Warning',modeOffline:'No signal',close:'Close',
+ demo:'Practice only. No truck is connected.',sample:'Tank status • Example',listen:'Listen',call:'Get help',history:'Alerts',fleetLink:'Fleet console',practiceGroup:'Practice & device demo',practice:'Try it',practiceNote:'Tap a button to practice.',modeNormal:'Normal',modeAlarm:'Warning',modeOffline:'No signal',close:'Close',
  normal:['No alert','This is an example, not a live reading.'],
  alarm:['Movement near tank','Park somewhere safe. Call the owner.'],
  offline:['No signal','Tank status is unknown. Check the connection.'],

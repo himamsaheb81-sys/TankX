@@ -75,7 +75,7 @@ async function api(use,path,opts={}){
  return res.json();
 }
 function validResult(x){
- return x&&['bench','field'].includes(x.sourceMode)&&['owner','driver'].includes(x.role)&&
+ return x&&['bench','field'].includes(x.sourceMode)&&['owner','driver','fleet','admin'].includes(x.role)&&
  ['waiting','receiving','offline'].includes(x.status)&&Array.isArray(x.alerts);
 }
 function renderAlerts(){
