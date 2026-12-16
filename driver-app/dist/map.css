@@ -1,0 +1,13 @@
+.maps-entry{background:#174c97;color:#fff;border-color:#174c97}
+#map-panel{width:min(94vw,565px);max-height:90vh;overflow:auto}
+.map-choices{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin:14px 0}
+.map-choices button,.maps-control{min-height:58px;padding:8px 10px}
+.map-choices button[aria-pressed=true]{outline:2px solid #245e9e;outline-offset:-2px;background:#e8f2ff}
+.maps-state{background:#edf4fa;border:1px solid #ccdaea;border-radius:14px;padding:12px}
+.maps-state h3{margin:0 0 5px}
+.maps-control{width:100%;margin-top:10px}
+.maps-fix{margin:10px 0;font-variant-numeric:tabular-nums}
+.maps-fix p{margin:2px 0}
+.maps-link{display:flex;align-items:center;justify-content:center;min-height:56px;margin:10px 0;padding:9px;background:#174c97;border-radius:13px;color:#fff;text-decoration:none;font-weight:750}
+.maps-link:focus-visible{outline:3px solid #14283f;outline-offset:3px}.maps-link[hidden]{display:none}
+#maps-privacy,#maps-park{font-size:.95rem;color:#344b63}

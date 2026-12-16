@@ -1,0 +1,29 @@
+# Optional Render Blueprint for an INTERNET BENCH TEST only.
+# Free Render files are not durable, so do not use this to retain field alerts.
+services:
+  - type: web
+    name: tankx-bench-pilot
+    runtime: node
+    plan: free
+    buildCommand: node --check server/pilot.mjs
+    startCommand: node server/pilot.mjs
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: "24.x"
+      - key: HOST
+        value: 0.0.0.0
+      - key: TANKX_DATA_MODE
+        value: bench
+      - key: TANKX_DB
+        value: ":memory:"
+      - key: TANKX_DEVICE_ID
+        value: TANKX-BENCH
+      - key: TANKX_DEVICE_KEY
+        sync: false
+      - key: TANKX_OWNER_KEY
+        sync: false
+      - key: TANKX_DRIVER_KEY
+        sync: false
+      - key: TANKX_WEB_ORIGIN
+        sync: false
