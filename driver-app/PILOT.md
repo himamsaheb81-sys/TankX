@@ -29,3 +29,5 @@ No browser plug-in is required. The manifest includes home-screen icons. Live se
 Open **Fleet console** for the English-language advanced dashboard. Leave `TANKX_DATA_MODE=bench` untouched until a parked hardware test and deployment review have passed. The dark console's local practice controls do not actuate, call, capture, or notify a real device.
 
 The Fleet Console's **Admin controls** are local browser settings. **Demo device** displays only built-in samples; turning it off clears the visible sample values. **Real-time connection** reveals the sign-in form and reads from the chosen server after authentication. Switching it off closes the stream and removes its readings. Turning either feed on does not change server mode, roles, access keys, or truck hardware.
+
+**Admin device controls** are visible in the Admin, Fleet Manager and Vehicle Owner layouts. Truck Driver sees **Driver connection** only. After sign-in, the role from the server controls the layout; the preview selector does not grant privileges.

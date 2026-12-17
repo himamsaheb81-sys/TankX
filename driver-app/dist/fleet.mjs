@@ -9,6 +9,8 @@ const exampleHistory=[77,72,63,66,55,53,48].map((fuel,idx)=>({day:['Mon','Tue','
 let demo={...baseline}, demoAlerts=[], history=[], state=null, conn=null, controller=null, connecting=false, generation=0, photoCount=0, tonePlaying=false;
 let demoOn=true, liveRequested=false, joining=null;
 const demoActive=()=>!conn&&demoOn&&!liveRequested;
+const activeRole=()=>conn?.role||$('role-view').value;
+const hasDeviceControls=role=>role==='admin'||role==='fleet'||role==='owner';
 const bound=(n,min,max)=>Math.min(max,Math.max(min,Number(n)||0));
 const num=(v,unit='',d=0)=>Number.isFinite(v)?v.toFixed(d)+unit:'—';
 const clear=(el)=>el.replaceChildren();
@@ -73,15 +75,20 @@ function eventList(role){
  }
 }
 function repaint(){
- const actual=!!conn,sample=demoActive(),role=actual?state?.role||'driver':$('role-view').value,t=actual?(state?.status==='receiving'?state.data:null):sample?demo:null;
+ const actual=!!conn,sample=demoActive(),role=activeRole(),t=actual?(state?.status==='receiving'?state.data:null):sample?demo:null;
+ const manages=hasDeviceControls(role);
+ $('management-switches').hidden=!manages;
+ write('device-panel-title',manages?'Admin device controls':'Driver connection');
+ write('device-panel-note',manages?'These switches change only what this browser shows. They don’t control a physical truck or change who has access.':'Connect with your assigned key to view readings and alerts. This screen cannot control a device.');
+ write('admin-link',manages?'Admin controls':'Driver connection');
  $('demo-switch').checked=sample;
  $('live-switch').checked=actual||liveRequested;
  write('demo-switch-state',sample?'On':'Off');
  write('live-switch-state',actual?'On':liveRequested?'Awaiting connection':'Off');
  write('connection-caution',actual&&state?.sourceMode==='field'?'Connected to a field server in read-only mode. No device commands are available.':'The Render server is in bench mode. Connecting still shows test data, not a real truck.');
  write('mode-label',actual?(state?.sourceMode==='field'?'FIELD READ-ONLY':'CONNECTED BENCH'):sample?'TEST MODE':'NO ACTIVE FEED');
- write('source-note',actual?(state?.sourceMode==='field'?'Readings supplied by your server. Console does not send hardware commands.':'Server-connected test data. No real truck or hardware actions.'):sample?'Practice only. No real truck, siren, camera, calls or messages connected.':'No active data feed. Turn on the demo or connect a server in Admin device controls.');
- $('role-view').disabled=actual;$('fleet-form').hidden=actual||!liveRequested;$('leave').hidden=!actual;
+ write('source-note',actual?(state?.sourceMode==='field'?'Readings supplied by your server. Console does not send hardware commands.':'Server-connected test data. No real truck or hardware actions.'):sample?'Practice only. No real truck, siren, camera, calls or messages connected.':manages?'No active data feed. Turn on the demo or connect a server in Admin device controls.':'No active data feed. Use Driver connection to connect to the server.');
+ $('role-view').disabled=actual;$('fleet-form').hidden=actual||(manages&&!liveRequested);$('leave').hidden=!actual;
  $('reports').hidden=role==='driver';$('map-tiles').disabled=actual;
  $('scenarios').hidden=!sample;$('demo-actions').hidden=!sample||role!=='owner';$('gallery').hidden=!sample||role!=='owner';$('scenario-note').hidden=!sample&&!actual;$('demo-result').hidden=!sample;
  write('fuel',num(t?.fuelPercent,'%'));write('battery',num(Number.isFinite(t?.batteryMilliVolts)?t.batteryMilliVolts/1000:null,' V',1));write('temp',num(t?.temperatureC,' °C',1));
@@ -134,7 +141,7 @@ $('csv').addEventListener('click',()=>{
 $('pdf').addEventListener('click',()=>window.print());
 function request(c,path,options={}){return fetch(c.origin+path,{...options,headers:{Authorization:'Bearer '+c.key},credentials:'omit',redirect:'error',cache:'no-store'});}
 function accept(v){
- if(!v||!Object.hasOwn(roleNames,v.role)||!['bench','field'].includes(v.sourceMode)||!['receiving','waiting','offline'].includes(v.status)||!Array.isArray(v.alerts))throw Error('Invalid dashboard response');
+ if(!v||!Object.hasOwn(roleNames,v.role)||(conn?.role&&conn.role!==v.role)||!['bench','field'].includes(v.sourceMode)||!['receiving','waiting','offline'].includes(v.status)||!Array.isArray(v.alerts))throw Error('Invalid dashboard response');
  state=v;
  if(v.data?.observedAt&&Number.isFinite(v.data.fuelPercent)&&history.at(-1)?.day!==v.data.observedAt){
   history.push({day:v.data.observedAt,fuel:v.data.fuelPercent,alerts:v.alerts.length});if(history.length>40)history.shift();
@@ -170,23 +177,25 @@ function disconnect(nextDemo=false,message='Connection off. No server data is be
  liveRequested=false;demoOn=nextDemo;
  $('api-key').value='';$('join').disabled=false;write('stream-state',nextDemo?'Demo':'Off');write('connect-result',message);repaint();
 }
-$('admin-link').addEventListener('click',()=>{if(!conn){$('role-view').value='admin';repaint();}});
 $('demo-switch').addEventListener('change',()=>{
+ if(!hasDeviceControls(activeRole()))return;
  if($('demo-switch').checked)disconnect(true,'Demo on. No real device is connected.');
  else disconnect(false,'Demo off. No sample readings are displayed.');
 });
 $('live-switch').addEventListener('change',()=>{
+ if(!hasDeviceControls(activeRole()))return;
  if(!$('live-switch').checked){disconnect();return;}
  demoOn=false;liveRequested=true;
  write('stream-state','Waiting');write('connect-result','Enter your existing access key to start the read-only connection.');repaint();$('api-key').focus();
 });
 $('fleet-form').addEventListener('submit',async e=>{
- e.preventDefault();if(connecting||conn||!liveRequested)return;const turn=++generation;const key=$('api-key').value.trim();$('api-key').value='';
+ e.preventDefault();if(connecting||conn||(hasDeviceControls(activeRole())&&!liveRequested))return;const turn=++generation;const key=$('api-key').value.trim();$('api-key').value='';
  let u;try{u=new URL($('api-url').value);if(u.username||u.password||u.search||u.hash||u.pathname!=='/'||!(u.protocol==='https:'||u.origin===location.origin)||!/^[A-Za-z0-9_-]{32,128}$/.test(key))throw Error();}catch{write('connect-result','Check your server address and access key.');return;}
- const c={origin:u.origin,key};joining=new AbortController();connecting=true;$('join').disabled=true;write('connect-result','Connecting. A free server may take a minute to wake.');
+ const c={origin:u.origin,key,role:null};joining=new AbortController();connecting=true;liveRequested=true;demoOn=false;repaint();$('join').disabled=true;write('connect-result','Connecting. A free server may take a minute to wake.');
  try{
   const r=await request(c,'/api/v1/dashboard',{signal:AbortSignal.any([joining.signal,AbortSignal.timeout(65000)])});if(!r.ok)throw Error();const initial=await r.json();if(turn!==generation)return;
-  conn=c;demoOn=false;liveRequested=false;accept(initial);write('connect-result','Connected as '+roleNames[initial.role]+'.');void stream();
+  if(!initial||!Object.hasOwn(roleNames,initial.role))throw Error('Unrecognized role');
+  c.role=initial.role;conn=c;demoOn=false;liveRequested=false;accept(initial);$('role-view').value=c.role;write('connect-result','Connected as '+roleNames[initial.role]+'.');void stream();
  }catch{if(turn===generation){conn=null;state=null;write('connect-result','Could not connect. Check the key and try again.');repaint();}}
  finally{if(turn===generation){joining=null;connecting=false;$('join').disabled=false;}}
 });
