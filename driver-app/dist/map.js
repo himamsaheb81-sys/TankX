@@ -14,9 +14,10 @@ function fresh(p,now=Date.now()){
  if(!Number.isFinite(latitude)||Math.abs(latitude)>90||!Number.isFinite(longitude)||Math.abs(longitude)>180||!Number.isFinite(accuracy)||accuracy<0)return null;
  return {latitude,longitude,accuracy,timestamp:p.timestamp};
 }
-function mapUrl(lat,lon){
- const url=new URL('https://www.google.com/maps/search/');
- url.searchParams.set('api','1');url.searchParams.set('query',lat.toFixed(6)+','+lon.toFixed(6));
+function mapUrl(lat,lon,route=false){
+ const url=new URL(route?'https://www.google.com/maps/dir/':'https://www.google.com/maps/search/');
+ url.searchParams.set('api','1');url.searchParams.set(route?'destination':'query',lat.toFixed(6)+','+lon.toFixed(6));
+ if(route){url.searchParams.set('travelmode','driving');url.searchParams.set('dir_action','navigate');}
  return url.toString();
 }
 function render(){
@@ -24,15 +25,17 @@ function render(){
  if(!dialog.open)return;
  for(const [id,key] of Object.entries({'map-heading':'maps','maps-truck':'truck','maps-phone':'phone','maps-close':'close','maps-truck-title':'truckNone','maps-truck-note':'truckExplain','maps-privacy':'privacy','maps-park':'park'}))$(id).textContent=tr(key);
  const truck=window.tankxTruckFix?.(), pin=truck?.fix;
- const truckLink=$('maps-truck-google');
- truckLink.hidden=!pin;
+ const truckLink=$('maps-truck-google'), truckRoute=$('maps-truck-directions');
+ truckLink.hidden=!pin;truckRoute.hidden=!pin;
  if(pin){
   $('maps-truck-title').textContent=truck.labels.truckGPS;
   $('maps-truck-note').textContent=truck.labels.mapPrivacy;
   truckLink.href=mapUrl(pin.latitude,pin.longitude);
   truckLink.textContent=truck.labels.openMap;
+  truckRoute.href=mapUrl(pin.latitude,pin.longitude,true);
+  truckRoute.textContent=({en:'Directions to truck',te:'ట్రక్కుకు దారి',hi:'ट्रक तक का रास्ता'})[lang];
  }else{
-  truckLink.removeAttribute('href');
+  truckLink.removeAttribute('href');truckRoute.removeAttribute('href');
   if(truck)$('maps-truck-note').textContent=truck.labels.noGPS;
  }
  const onPhone=view==='phone';
@@ -88,7 +91,7 @@ function show(which){
  view=which;render();
 }
 window.tankxRefreshMap=render;
-$('maps-truck-google').addEventListener('click',e=>{if(!window.tankxTruckFix?.()?.fix){e.preventDefault();render();}});
+for(const id of ['maps-truck-google','maps-truck-directions'])$(id).addEventListener('click',e=>{if(!window.tankxTruckFix?.()?.fix){e.preventDefault();render();}});
 window.tankxMapLanguage=l=>{lang=Object.hasOwn(strings,l)?l:'te';render();};
 $('maps-entry').addEventListener('click',()=>{view='truck';dialog.showModal();render();$('map-heading').focus();});
 $('maps-truck').addEventListener('click',()=>show('truck'));

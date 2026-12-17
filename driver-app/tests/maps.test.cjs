@@ -23,6 +23,16 @@ function run(){
  window.tankxMapLanguage('en');
  node('maps-entry').click();
  assert.equal(node('maps-truck-title').textContent,'No truck location yet');
+ assert.equal(node('maps-truck-directions').href,undefined);
+ window.tankxTruckFix=()=>({fix:{latitude:15.5,longitude:80.04},labels:{truckGPS:'Truck GPS',mapPrivacy:'Google Maps',openMap:'Open map'}});
+ window.tankxRefreshMap();
+ const route=new URL(node('maps-truck-directions').href);
+ assert.equal(route.pathname,'/maps/dir/');
+ assert.equal(route.searchParams.get('destination'),'15.500000,80.040000');
+ assert.equal(route.searchParams.get('dir_action'),'navigate');
+ window.tankxTruckFix=()=>({fix:null,labels:{noGPS:'No current GPS'}});
+ window.tankxRefreshMap();
+ assert.equal(node('maps-truck-directions').href,undefined);
  node('maps-phone').click();
  assert.equal(requests,0);
  assert.equal(state.textContent,'Phone GPS is off');

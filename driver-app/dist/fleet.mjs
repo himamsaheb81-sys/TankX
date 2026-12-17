@@ -23,6 +23,33 @@ if(window.L){
  marker=L.circleMarker(center,{radius:8,color:'#080b11',weight:3,fillColor:'#66eef2',fillOpacity:1}).addTo(map);
 }
 function coord(p){return p&&Number.isFinite(p.latitude)&&Number.isFinite(p.longitude)&&Math.abs(p.latitude)<=90&&Math.abs(p.longitude)<=180?[p.latitude,p.longitude]:null;}
+function directionsPoint(){
+ if(demoActive())return coord(demo?.position);
+ const pin=conn&&state?.sourceMode==='field'&&state.status==='receiving'&&state.data?.position;
+ const age=pin?Date.now()-Date.parse(pin.fixAt):Infinity;
+ return age>=-5000&&age<=30000?coord(pin):null;
+}
+function googleUrl(point,route=false){
+ const u=new URL(route?'https://www.google.com/maps/dir/':'https://www.google.com/maps/search/');
+ u.searchParams.set('api','1');u.searchParams.set(route?'destination':'query',point.map(v=>v.toFixed(6)).join(','));
+ if(route){u.searchParams.set('travelmode','driving');u.searchParams.set('dir_action','navigate');}
+ return u.toString();
+}
+function googleActions(){
+ const pin=directionsPoint(), isDemo=demoActive();
+ $('google-map-actions').hidden=!pin;$('google-map-note').hidden=!pin;
+ for(const [id,route] of [['google-pin',false],['google-route',true]]){
+   const a=$(id);
+   if(pin)a.href=googleUrl(pin,route);else a.removeAttribute('href');
+ }
+ if(pin){
+  write('google-pin',isDemo?'Open sample pin in Google Maps':'Open truck pin in Google Maps');
+  write('google-route',isDemo?'Directions to sample pin':'Directions to truck');
+  write('google-map-note',isDemo?'Sample pin only. Opens Google Maps when you tap.':'Opens Google Maps and shares the current truck pin. These are standard driving directions, not truck-specific routing.');
+ }
+}
+for(const id of ['google-pin','google-route'])$(id).addEventListener('click',e=>{if(!directionsPoint()){e.preventDefault();googleActions();}});
+setInterval(()=>{if(conn)googleActions();},1000);
 function removeTiles(){if(tileLayer&&map){tileLayer.remove();tileLayer=null;write('map-tiles','Load sample basemap');}}
 function mapView(t){
  const point=coord(t?.position);
@@ -34,11 +61,12 @@ function mapView(t){
   if(sample){if(!map.hasLayer(fence))fence.addTo(map);fence.setRadius(radius);}
   else if(map.hasLayer(fence))fence.remove();
  }
+ googleActions();
  if(!point){if(marker&&map?.hasLayer(marker))marker.remove();write('location-status','No current GPS');write('position-detail','No usable position. TankX does not display a stale pin.');return;}
  const p=t.position, distance=sample&&map?map.distance(center,point):null;
  const fenceText=distance===null?'':distance>radius?' · Outside demo fence':' · Inside demo fence';
  if(marker){if(!map.hasLayer(marker))marker.addTo(map);marker.setLatLng(point);if(!map.getBounds().contains(point))map.panTo(point);}
- write('location-status',sample?'Sample depot':'Device position');
+ write('location-status',sample?'Sample depot':state?.sourceMode==='bench'?'Bench sample':'Device position');
  write('position-detail',point.map(x=>x.toFixed(4)).join(', ')+' · '+num(p.speedKmh,' km/h')+' · heading '+num(p.headingDeg,'°')+fenceText);
 }
 function drawAnalytics(){
