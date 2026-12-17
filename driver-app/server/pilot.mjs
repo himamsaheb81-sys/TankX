@@ -39,8 +39,8 @@ function packet(p,now){
  }};
 }
 
-const files=new Map(['/index.html','/','/app.js','/device.js','/map.js','/live.js','/style.css','/device.css','/map.css','/live.css','/manifest.webmanifest','/app-icon.svg','/app-icon-192.png','/app-icon-512.png','/fleet.html','/fleet.css','/fleet.mjs','/risk.mjs','/fleet-background.jpg','/vendor/leaflet.js','/vendor/leaflet.css'].map(path=>{
- const f=path==='/'?'/index.html':path;
+const files=new Map(['/index.html','/','/app.js','/device.js','/map.js','/live.js','/style.css','/device.css','/map.css','/live.css','/manifest.webmanifest','/app-icon.svg','/app-icon-192.png','/app-icon-512.png','/fleet','/fleet.html','/fleet.css','/fleet.mjs','/risk.mjs','/fleet-background.jpg','/vendor/leaflet.js','/vendor/leaflet.css'].map(path=>{
+ const f=path==='/'?'/index.html':path==='/fleet'?'/fleet.html':path;
  const type=f.endsWith('.html')?'text/html':f.endsWith('.css')?'text/css':f.endsWith('.svg')?'image/svg+xml':f.endsWith('.png')?'image/png':f.endsWith('.jpg')?'image/jpeg':f.endsWith('.webmanifest')?'application/manifest+json':'text/javascript';
  return [path,[f.slice(1),type+(/\.(png|jpg)$/.test(f)?'':'; charset=utf-8')]];
 }));

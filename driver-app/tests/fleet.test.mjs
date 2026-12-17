@@ -32,6 +32,7 @@ try{
  assert.equal((await send({...packet,eventId:'f2',observedAt:new Date().toISOString(),fuelPercent:51,fuelDropPct:17})).status,202);
  const b=await frame();assert.equal(b.data.fuelPercent,51);
  assert.match(await (await call('/fleet.html')).text(),/Fleet Console/);
+ assert.match(await (await call('/fleet')).text(),/Admin device controls/);
  assert.match((await call('/vendor/leaflet.js')).headers.get('content-type'),/javascript/);
  assert.match((await call('/fleet-background.jpg')).headers.get('content-type'),/image\/jpeg/);
  console.log('PASS: four roles, read-only permissions, new sensor fields, risk score, three-second event stream, and console assets.');

@@ -7,6 +7,8 @@ const scenario={
 };
 const exampleHistory=[77,72,63,66,55,53,48].map((fuel,idx)=>({day:['Mon','Tue','Wed','Thu','Fri','Sat','Sun'][idx],fuel,alerts:[1,0,1,2,0,3,1][idx]}));
 let demo={...baseline}, demoAlerts=[], history=[], state=null, conn=null, controller=null, connecting=false, generation=0, photoCount=0, tonePlaying=false;
+let demoOn=true, liveRequested=false, joining=null;
+const demoActive=()=>!conn&&demoOn&&!liveRequested;
 const bound=(n,min,max)=>Math.min(max,Math.max(min,Number(n)||0));
 const num=(v,unit='',d=0)=>Number.isFinite(v)?v.toFixed(d)+unit:'—';
 const clear=(el)=>el.replaceChildren();
@@ -22,7 +24,7 @@ function coord(p){return p&&Number.isFinite(p.latitude)&&Number.isFinite(p.longi
 function removeTiles(){if(tileLayer&&map){tileLayer.remove();tileLayer=null;write('map-tiles','Load sample basemap');}}
 function mapView(t){
  const point=coord(t?.position);
- const sample=!conn,radius=bound($('radius').value,50,5000);
+ const sample=demoActive(),radius=bound($('radius').value,50,5000);
  if(!sample)removeTiles();
  $('map-tiles').hidden=!sample||!map;
  $('radius').disabled=!sample;
@@ -38,26 +40,26 @@ function mapView(t){
  write('position-detail',point.map(x=>x.toFixed(4)).join(', ')+' · '+num(p.speedKmh,' km/h')+' · heading '+num(p.headingDeg,'°')+fenceText);
 }
 function drawAnalytics(){
- const p=$('fuel-chart');clear(p);const data=conn?history:exampleHistory;
+ const p=$('fuel-chart');clear(p);const data=conn?history:demoActive()?exampleHistory:[];
  const ghost=(tag,attrs,text)=>{const n=document.createElementNS('http://www.w3.org/2000/svg',tag);for(const [k,v] of Object.entries(attrs))n.setAttribute(k,v);if(text)n.textContent=text;p.append(n);};
  for(const v of [25,50,75,100]){const y=126-v;ghost('line',{x1:'34',x2:'406',y1:y,y2:y,stroke:'#314354'});ghost('text',{x:'4',y:y+4,fill:'#adbfcf','font-size':'11'},String(v));}
  if(data.length>=2)ghost('polyline',{points:data.map((r,i)=>[38+i*358/(data.length-1),126-r.fuel].join(',')).join(' '),fill:'none',stroke:'#66eef2','stroke-width':'3'});
  else ghost('text',{x:'55',y:'70',fill:'#d9e8f5','font-size':'15'},'Waiting for enough readings');
  const heat=$('heat');clear(heat);
- if(!conn)for(const x of exampleHistory){const v=document.createElement('span');v.textContent=x.day+' · '+x.alerts;if(x.alerts>=2)v.className='high';else if(x.alerts)v.className='medium';heat.append(v);}
- else{const a=document.createElement('p');a.className='fine';a.textContent='Weekly totals unavailable: the pilot does not store historic fuel readings.';heat.append(a);}
- write('report-label',conn?'This viewing session':'Sample data');
- $('roi-fields').hidden=!!conn;
+ if(demoActive())for(const x of exampleHistory){const v=document.createElement('span');v.textContent=x.day+' · '+x.alerts;if(x.alerts>=2)v.className='high';else if(x.alerts)v.className='medium';heat.append(v);}
+ else{const a=document.createElement('p');a.className='fine';a.textContent=conn?'Weekly totals unavailable: the pilot does not store historic fuel readings.':'No data source selected.';heat.append(a);}
+ write('report-label',conn?'This viewing session':demoActive()?'Sample data':'No data');
+ $('roi-fields').hidden=!demoActive();
  if(conn)write('roi','Graph shows tank level, not measured consumption or verified savings.');
- else{
+ else if(demoActive()){
   const saved=bound($('litres').value,0,100000)*bound($('price').value,0,10000),cost=bound($('cost').value,0,1000000);
   write('roi','Illustration only: ₹'+saved.toLocaleString('en-IN')+' in avoided fuel loss. '+(cost?'Net return: '+Math.round((saved-cost)/cost*100)+'% after device cost.':'Enter a device cost to estimate return.'));
- }
+ }else write('roi','Turn on the demo or connect a server to see data.');
  $('csv').disabled=data.length===0;
 }
 function eventList(role){
  const out=$('events');clear(out);
- const rows=conn?state?.alerts||[]:demoAlerts;
+ const rows=conn?state?.alerts||[]:demoActive()?demoAlerts:[];
  if(!rows.length){const row=document.createElement('li');row.textContent='No alerts to show.';out.append(row);}
  for(const a of rows.slice(0,10)){
   const li=document.createElement('li');
@@ -71,12 +73,17 @@ function eventList(role){
  }
 }
 function repaint(){
- const actual=!!conn, role=actual?state?.role||'driver':$('role-view').value, t=actual?(state?.status==='receiving'?state.data:null):demo;
- write('mode-label',!actual?'TEST MODE':state?.sourceMode==='field'?'FIELD READ-ONLY':'CONNECTED BENCH');
- write('source-note',!actual?'Practice only. No real truck, siren, camera, calls or messages connected.':state?.sourceMode==='field'?'Readings supplied by your server. Console does not send hardware commands.':'Server-connected test data. No real truck or hardware actions.');
- $('role-view').disabled=actual;$('fleet-form').hidden=actual;$('leave').hidden=!actual;
+ const actual=!!conn,sample=demoActive(),role=actual?state?.role||'driver':$('role-view').value,t=actual?(state?.status==='receiving'?state.data:null):sample?demo:null;
+ $('demo-switch').checked=sample;
+ $('live-switch').checked=actual||liveRequested;
+ write('demo-switch-state',sample?'On':'Off');
+ write('live-switch-state',actual?'On':liveRequested?'Awaiting connection':'Off');
+ write('connection-caution',actual&&state?.sourceMode==='field'?'Connected to a field server in read-only mode. No device commands are available.':'The Render server is in bench mode. Connecting still shows test data, not a real truck.');
+ write('mode-label',actual?(state?.sourceMode==='field'?'FIELD READ-ONLY':'CONNECTED BENCH'):sample?'TEST MODE':'NO ACTIVE FEED');
+ write('source-note',actual?(state?.sourceMode==='field'?'Readings supplied by your server. Console does not send hardware commands.':'Server-connected test data. No real truck or hardware actions.'):sample?'Practice only. No real truck, siren, camera, calls or messages connected.':'No active data feed. Turn on the demo or connect a server in Admin device controls.');
+ $('role-view').disabled=actual;$('fleet-form').hidden=actual||!liveRequested;$('leave').hidden=!actual;
  $('reports').hidden=role==='driver';$('map-tiles').disabled=actual;
- $('scenarios').hidden=actual;$('demo-actions').hidden=actual||role!=='owner';$('gallery').hidden=actual||role!=='owner';
+ $('scenarios').hidden=!sample;$('demo-actions').hidden=!sample||role!=='owner';$('gallery').hidden=!sample||role!=='owner';$('scenario-note').hidden=!sample&&!actual;$('demo-result').hidden=!sample;
  write('fuel',num(t?.fuelPercent,'%'));write('battery',num(Number.isFinite(t?.batteryMilliVolts)?t.batteryMilliVolts/1000:null,' V',1));write('temp',num(t?.temperatureC,' °C',1));
  const risk=scoreThreat(t);
  write('score',risk?String(risk.score)+'/100':'—');
@@ -85,19 +92,19 @@ function repaint(){
  mapView(t);eventList(role);if(!$('reports').hidden)drawAnalytics();
 }
 for(const b of document.querySelectorAll('[data-scenario]'))b.addEventListener('click',()=>{
- if(conn)return;const [label,patch]=scenario[b.dataset.scenario];demo=patch?{...baseline,...patch}:null;
+ if(!demoActive())return;const [label,patch]=scenario[b.dataset.scenario];demo=patch?{...baseline,...patch}:null;
  if(b.dataset.scenario!=='normal')demoAlerts.unshift({label,observed:Date.now()});demoAlerts=demoAlerts.slice(0,10);
  write('scenario-note',label+' · sample only');repaint();
 });
 $('role-view').addEventListener('change',repaint);
 $('radius').addEventListener('input',()=>mapView(conn?state?.data:demo));
 $('map-tiles').addEventListener('click',()=>{
- if(!map||conn)return;if(tileLayer){removeTiles();return;}
+ if(!map||!demoActive())return;if(tileLayer){removeTiles();return;}
  tileLayer=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,referrerPolicy:'strict-origin-when-cross-origin',attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'}).addTo(map);
  write('map-tiles','Remove sample basemap');
 });
 $('snapshot').addEventListener('click',()=>{
- if(conn||$('role-view').value!=='owner')return;
+ if(!demoActive()||$('role-view').value!=='owner')return;
  const frame=document.createElement('figure'),img=document.createElement('img'),cap=document.createElement('figcaption');
  img.src='./fleet-background.jpg';img.alt='Illustration, not a real camera feed';
  cap.textContent='Sample '+(++photoCount)+' · '+fmt(Date.now());frame.append(img,cap);
@@ -106,7 +113,7 @@ $('snapshot').addEventListener('click',()=>{
 });
 $('channels').addEventListener('click',()=>write('demo-result','Preview only: app alert, push, SMS and emergency call. Nothing sent and no call placed.'));
 $('siren').addEventListener('click',async()=>{
- if(tonePlaying||conn)return;
+ if(tonePlaying||!demoActive())return;
  const Audio=window.AudioContext||window.webkitAudioContext;
  if(!Audio){write('demo-result','Audio is unavailable on this browser.');return;}
  let a;try{
@@ -118,7 +125,7 @@ $('siren').addEventListener('click',async()=>{
 });
 for(const id of ['litres','price','cost'])$(id).addEventListener('input',drawAnalytics);
 $('csv').addEventListener('click',()=>{
- const rows=conn?history:exampleHistory;if(!rows.length)return;
+ const rows=conn?history:demoActive()?exampleHistory:[];if(!rows.length)return;
  const label=conn?'device-session':'illustrative-sample';
  const csv=['source,time_or_day,fuel_percent,alerts',...rows.map(r=>[label,String(r.day).replace(/[^a-zA-Z0-9:._-]/g,''),Number(r.fuel),Number(r.alerts)].join(','))].join('\r\n');
  const u=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));
@@ -158,24 +165,35 @@ async function stream(){
   if(conn===c&&!document.hidden)setTimeout(()=>void stream(),3000);
  }
 }
-function disconnect(){
- generation++;connecting=false;controller?.abort();controller=null;conn=null;state=null;history=[];
- $('api-key').value='';$('join').disabled=false;write('stream-state','Demo');write('connect-result','Disconnected. Showing sample data.');repaint();
+function disconnect(nextDemo=false,message='Connection off. No server data is being shown.'){
+ generation++;connecting=false;joining?.abort();joining=null;controller?.abort();controller=null;conn=null;state=null;history=[];
+ liveRequested=false;demoOn=nextDemo;
+ $('api-key').value='';$('join').disabled=false;write('stream-state',nextDemo?'Demo':'Off');write('connect-result',message);repaint();
 }
-$('fleet-form').addEventListener('submit',async e=>{
- e.preventDefault();if(connecting||conn)return;const turn=++generation;const key=$('api-key').value.trim();$('api-key').value='';
- let u;try{u=new URL($('api-url').value);if(u.username||u.password||u.search||u.hash||u.pathname!=='/'||!(u.protocol==='https:'||u.origin===location.origin)||!/^[A-Za-z0-9_-]{32,128}$/.test(key))throw Error();}catch{write('connect-result','Check your server address and access key.');return;}
- const c={origin:u.origin,key};connecting=true;$('join').disabled=true;write('connect-result','Connecting. A free server may take a minute to wake.');
- try{
-  const r=await request(c,'/api/v1/dashboard',{signal:AbortSignal.timeout(65000)});if(!r.ok)throw Error();const initial=await r.json();if(turn!==generation)return;
-  conn=c;accept(initial);write('connect-result','Connected as '+roleNames[initial.role]+'.');void stream();
- }catch{if(turn===generation){conn=null;state=null;write('connect-result','Could not connect. Check the key and try again.');repaint();}}
- finally{if(turn===generation){connecting=false;$('join').disabled=false;}}
+$('admin-link').addEventListener('click',()=>{if(!conn){$('role-view').value='admin';repaint();}});
+$('demo-switch').addEventListener('change',()=>{
+ if($('demo-switch').checked)disconnect(true,'Demo on. No real device is connected.');
+ else disconnect(false,'Demo off. No sample readings are displayed.');
 });
-$('leave').addEventListener('click',disconnect);
+$('live-switch').addEventListener('change',()=>{
+ if(!$('live-switch').checked){disconnect();return;}
+ demoOn=false;liveRequested=true;
+ write('stream-state','Waiting');write('connect-result','Enter your existing access key to start the read-only connection.');repaint();$('api-key').focus();
+});
+$('fleet-form').addEventListener('submit',async e=>{
+ e.preventDefault();if(connecting||conn||!liveRequested)return;const turn=++generation;const key=$('api-key').value.trim();$('api-key').value='';
+ let u;try{u=new URL($('api-url').value);if(u.username||u.password||u.search||u.hash||u.pathname!=='/'||!(u.protocol==='https:'||u.origin===location.origin)||!/^[A-Za-z0-9_-]{32,128}$/.test(key))throw Error();}catch{write('connect-result','Check your server address and access key.');return;}
+ const c={origin:u.origin,key};joining=new AbortController();connecting=true;$('join').disabled=true;write('connect-result','Connecting. A free server may take a minute to wake.');
+ try{
+  const r=await request(c,'/api/v1/dashboard',{signal:AbortSignal.any([joining.signal,AbortSignal.timeout(65000)])});if(!r.ok)throw Error();const initial=await r.json();if(turn!==generation)return;
+  conn=c;demoOn=false;liveRequested=false;accept(initial);write('connect-result','Connected as '+roleNames[initial.role]+'.');void stream();
+ }catch{if(turn===generation){conn=null;state=null;write('connect-result','Could not connect. Check the key and try again.');repaint();}}
+ finally{if(turn===generation){joining=null;connecting=false;$('join').disabled=false;}}
+});
+$('leave').addEventListener('click',()=>disconnect());
 document.addEventListener('visibilitychange',()=>{
  if(document.hidden){controller?.abort();if(conn){state=null;write('stream-state','Paused');repaint();}}
  else if(conn)void stream();
 });
-window.addEventListener('pagehide',disconnect);
+window.addEventListener('pagehide',()=>disconnect());
 repaint();
